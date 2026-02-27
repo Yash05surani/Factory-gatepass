@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Factory Logistics Manager</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --success: #27ae60; --danger: #e74c3c; --accent: #3498db; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; color: #333; }
+        .container { width: 95%; max-width: 1000px; margin: auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        
+        h2, h3 { margin-top: 0; border-bottom: 2px solid #eee; padding-bottom: 10px; color: var(--primary); }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+        .full { grid-column: 1 / -1; }
+
+        label { font-size: 0.85rem; font-weight: bold; display: block; margin-bottom: 5px; }
+        input, select, textarea { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1rem; }
+        input[type="text"] { text-transform: uppercase; } /* Visual uppercase */
+
+        .btn-group { display: flex; gap: 10px; margin-top: 20px; }
+        button { flex: 1; padding: 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; color: white; transition: 0.2s; }
+        .btn-save { background: var(--success); }
+        .btn-manage { background: var(--accent); }
+        .btn-danger { background: var(--danger); }
+        button:hover { opacity: 0.9; }
+
+        /* Master List Styles */
+        .master-section { display: none; margin-top: 20px; border-top: 2px solid #ddd; padding-top: 20px; }
+        .list-item { display: flex; justify-content: space-between; padding: 8px; border-bottom: 1px solid #eee; }
+
+        /* History Table */
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px; border: 1px solid #eee; text-align: left; }
+        th { background: #f8f9fa; }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: bold; }
+        .in { background: #e8f5e9; color: #2e7d32; }
+        .out { background: #fff3e0; color: #ef6c00; }
+
+        #pdf-template { display: none; padding: 40px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>New Gate Pass Entry</h2>
+        <div class="grid">
+            <div>
+                <label>Type</label>
+                <select id="type"><option value="INWARD">INWARD</option><option value="OUTWARD">OUTWARD</option></select>
+            </div>
+            <div>
+                <label>Date</label>
+                <input type="date" id="date">
+            </div>
+            <div>
+                <label>Party Name</label>
+                <select id="partySelect"></select>
+            </div>
+            <div>
+                <label>Vehicle No.</label>
+                <input type="text" id="vehicle" placeholder="e.g. GJ01AB1234" oninput="this.value = this.value.toUpperCase()">
+            </div>
+            <div>
+                <label>Product</label>
+                <select id="productSelect"></select>
+            </div>
+            <div style="display: flex; gap: 5px;">
+                <div style="flex: 2;">
+                    <label>Weight</label>
+                    <input type="number" id="weightVal" placeholder="0.00">
+                </div>
+                <div style="flex: 1;">
+                    <label>Unit</label>
+                    <select id="weightUnit">
+                        <option value="Kgs">Kgs</option>
+                        <option value="Tons">Tons</option>
+                        <option value="Nos">Nos</option>
+                        <option value="Meters">Meters</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label>Bridge No.</label>
+                <input type="text" id="bridge">
+            </div>
+            <div>
+                <label>Description</label>
+                <input type="text" id="desc">
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn-save" onclick="generatePass()">Generate & Save</button>
+            <button class="btn-manage" onclick="toggleMaster()">Manage Party/Products</button>
+        </div>
+
+        <div id="masterSection" class="master-section">
+            <div class="grid">
+                <div>
+                    <h3>Party List</h3>
+                    <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+                        <input type="text" id="newParty" placeholder="New Party Name">
+                        <button class="btn-save" style="flex: 0.3;" onclick="addMaster('parties', 'newParty')">+</button>
+                    </div>
+                    <div id="partyListDisplay"></div>
+                </div>
+                <div>
+                    <h3>Product List</h3>
+                    <div style="display: flex; gap: 5px; margin-bottom: 10px;">
+                        <input type="text" id="newProduct" placeholder="New Product Name">
+                        <button class="btn-save" style="flex: 0.3;" onclick="addMaster('products', 'newProduct')">+</button>
+                    </div>
+                    <div id="productListDisplay"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Movement History</h3>
+        <input type="text" id="search" placeholder="Search vehicle or party..." onkeyup="refreshHistory()" style="margin-bottom: 15px;">
+        <div style="overflow-x: auto;">
+            <table>
+                <thead>
+                    <tr><th>Type</th><th>Date</th><th>Party</th><th>Vehicle</th><th>Weight</th><th>Action</th></tr>
+                </thead>
+                <tbody id="historyBody"></tbody>
+            </table>
+        </div>
+        <button class="btn-danger" onclick="clearAllData()" style="margin-top: 15px; width: auto; padding: 8px 15px;">Clear All Logs</button>
+    </div>
+</div>
+
+<div id="pdf-template">
+    <div style="border-bottom: 3px solid #000; padding-bottom: 10px; text-align: center;">
+        <h1 id="pdfTitle" style="margin: 0; font-size: 32px;"></h1>
+        <p style="margin: 5px 0;">Official Logistics Receipt</p>
+    </div>
+    <div style="margin-top: 30px; font-size: 18px; line-height: 2;">
+        <table style="width: 100%; border: none;">
+            <tr><td width="40%"><strong>Date:</strong></td><td id="pDate"></td></tr>
+            <tr><td><strong>Party Name:</strong></td><td id="pParty"></td></tr>
+            <tr><td><strong>Vehicle No:</strong></td><td id="pVehicle"></td></tr>
+            <tr><td><strong>Product:</strong></td><td id="pProduct"></td></tr>
+            <tr><td><strong>Total Weight:</strong></td><td id="pWeight"></td></tr>
+            <tr><td><strong>Bridge No:</strong></td><td id="pBridge"></td></tr>
+            <tr><td><strong>Description:</strong></td><td id="pDesc"></td></tr>
+        </table>
+    </div>
+    <div style="margin-top: 100px; display: flex; justify-content: space-between;">
+        <div style="border-top: 1px solid #000; width: 200px; text-align: center;">Driver Sign</div>
+        <div style="border-top: 1px solid #000; width: 200px; text-align: center;">Authorized Sign</div>
+    </div>
+</div>
+
+<script>
+    // Initialize Data
+    let masterData = JSON.parse(localStorage.getItem('f_master')) || { parties: [], products: [] };
+    let logs = JSON.parse(localStorage.getItem('f_logs')) || [];
+
+    document.getElementById('date').valueAsDate = new Date();
+
+    function toggleMaster() {
+        const sec = document.getElementById('masterSection');
+        sec.style.display = sec.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function addMaster(key, inputId) {
+        const val = document.getElementById(inputId).value.trim().toUpperCase();
+        if(!val) return;
+        if(!masterData[key].includes(val)) {
+            masterData[key].push(val);
+            localStorage.setItem('f_master', JSON.stringify(masterData));
+            document.getElementById(inputId).value = '';
+            updateMasterUI();
+        }
+    }
+
+    function deleteMaster(key, index) {
+        masterData[key].splice(index, 1);
+        localStorage.setItem('f_master', JSON.stringify(masterData));
+        updateMasterUI();
+    }
+
+    function updateMasterUI() {
+        // Update Dropdowns
+        const pSelect = document.getElementById('partySelect');
+        const prodSelect = document.getElementById('productSelect');
+        
+        pSelect.innerHTML = masterData.parties.map(p => `<option value="${p}">${p}</option>`).join('');
+        prodSelect.innerHTML = masterData.products.map(p => `<option value="${p}">${p}</option>`).join('');
+
+        // Update Management Lists
+        document.getElementById('partyListDisplay').innerHTML = masterData.parties.map((p, i) => 
+            `<div class="list-item">${p} <span onclick="deleteMaster('parties', ${i})" style="color:red; cursor:pointer;">✖</span></div>`).join('');
+        
+        document.getElementById('productListDisplay').innerHTML = masterData.products.map((p, i) => 
+            `<div class="list-item">${p} <span onclick="deleteMaster('products', ${i})" style="color:red; cursor:pointer;">✖</span></div>`).join('');
+    }
+
+    function generatePass() {
+        const p = {
+            id: Date.now(),
+            type: document.getElementById('type').value,
+            date: document.getElementById('date').value,
+            party: document.getElementById('partySelect').value,
+            vehicle: document.getElementById('vehicle').value.toUpperCase(),
+            product: document.getElementById('productSelect').value,
+            weight: document.getElementById('weightVal').value + " " + document.getElementById('weightUnit').value,
+            bridge: document.getElementById('bridge').value,
+            desc: document.getElementById('desc').value
+        };
+
+        if(!p.party || !p.vehicle) return alert("Select Party and Enter Vehicle No.");
+
+        logs.unshift(p);
+        localStorage.setItem('f_logs', JSON.stringify(logs));
+        refreshHistory();
+        printPDF(p);
+    }
+
+    function refreshHistory() {
+        const q = document.getElementById('search').value.toLowerCase();
+        const body = document.getElementById('historyBody');
+        body.innerHTML = logs.filter(l => l.vehicle.toLowerCase().includes(q) || l.party.toLowerCase().includes(q))
+            .map(l => `<tr>
+                <td><span class="badge ${l.type === 'INWARD' ? 'in' : 'out'}">${l.type}</span></td>
+                <td>${l.date}</td><td>${l.party}</td><td>${l.vehicle}</td><td>${l.weight}</td>
+                <td><button onclick='reDownload(${l.id})' style="color:blue; background:none; border:none; cursor:pointer; text-decoration:underline;">PDF</button></td>
+            </tr>`).join('');
+    }
+
+    function printPDF(p) {
+        document.getElementById('pdfTitle').innerText = p.type + " GATE PASS";
+        document.getElementById('pDate').innerText = p.date;
+        document.getElementById('pParty').innerText = p.party;
+        document.getElementById('pVehicle').innerText = p.vehicle;
+        document.getElementById('pProduct').innerText = p.product;
+        document.getElementById('pWeight').innerText = p.weight;
+        document.getElementById('pBridge').innerText = p.bridge;
+        document.getElementById('pDesc').innerText = p.desc;
+
+        const el = document.getElementById('pdf-template');
+        el.style.display = 'block';
+        html2pdf().from(el).set({
+            margin: 0.5,
+            filename: `${p.type}_${p.vehicle}.pdf`,
+            jsPDF: { unit: 'in', format: 'a5', orientation: 'landscape' }
+        }).save().then(() => el.style.display = 'none');
+    }
+
+    function reDownload(id) { printPDF(logs.find(l => l.id === id)); }
+
+    function clearAllData() { if(confirm("This will delete all history logs. Proceed?")) { logs = []; localStorage.setItem('f_logs', "[]"); refreshHistory(); } }
+
+    // Initial Load
+    updateMasterUI();
+    refreshHistory();
+</script>
+
+</body>
+</html>
